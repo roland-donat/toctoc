@@ -1,11 +1,9 @@
 import { fetchJSON } from "./api-client"
-import type { AgeBand } from "./carte-api"
-
-export type CheatsheetBand = AgeBand | "generale"
+import type { CheatsheetTarget } from "./cheatsheet-targets"
 
 export interface Cheatsheet {
   id: string
-  ageBand: CheatsheetBand
+  target: CheatsheetTarget
   title: string
   body: string
   position: number
@@ -15,23 +13,15 @@ export interface Cheatsheet {
 export interface CheatsheetPatch {
   title?: string
   body?: string
-  ageBand?: CheatsheetBand
+  target?: CheatsheetTarget
   position?: number
 }
-
-export const CHEATSHEET_BANDS: { band: CheatsheetBand; label: string }[] = [
-  { band: "18-25", label: "18-25 ans" },
-  { band: "26-40", label: "26-40 ans" },
-  { band: "41-60", label: "41-60 ans" },
-  { band: "61+", label: "61 ans et plus" },
-  { band: "generale", label: "Générale" },
-]
 
 export const cheatsheetsKey = ["cheatsheets"] as const
 
 export const listCheatsheets = () => fetchJSON<Cheatsheet[]>("/antiseches")
 
-export const createCheatsheet = (input: { ageBand: CheatsheetBand; title: string; body: string }) =>
+export const createCheatsheet = (input: { target: CheatsheetTarget; title: string; body: string }) =>
   fetchJSON<Cheatsheet>("/antiseches", { method: "POST", body: JSON.stringify(input) })
 
 /** Browsers refuse a keepalive request whose body exceeds 64 KiB; a long cheat sheet is sent normally. */

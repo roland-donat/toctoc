@@ -19,10 +19,11 @@ import {
 import type { FeedbackEntry, QueueItem } from "@/lib/feedback-queue"
 import { parisCalendarDate, parisLongDateFormat } from "@/lib/format"
 import type { AgeBand } from "@/lib/carte-api"
-import type { FieldDoor, FieldUnit } from "@/lib/terrain-api"
+import type { FieldCheatsheet, FieldDoor, FieldUnit } from "@/lib/terrain-api"
 
 // One door of the field loop (U12): address, dwellings, age bands, cheat sheets, last passage, and the R18
-// feedback form with large single-tap choices. A building door takes several feedbacks.
+// feedback form with large single-tap choices. A building door takes several feedbacks, and each of its dwellings
+// shows the cheat sheets of its own household: the sheets only, never who lives there nor why they were chosen.
 
 const BAND_LABELS: Record<AgeBand, string> = {
   "18-25": "18-25 ans",
@@ -94,7 +95,7 @@ export function knownUnits(door: FieldDoor, entered: FeedbackEntry[]): FieldUnit
   const units = [...door.units]
   for (const e of entered) {
     if (e.dwellingUnitId && e.dwellingUnitLabel && !units.some((u) => u.id === e.dwellingUnitId)) {
-      units.push({ id: e.dwellingUnitId, label: e.dwellingUnitLabel, registered: 0, lastVisit: null })
+      units.push({ id: e.dwellingUnitId, label: e.dwellingUnitLabel, registered: 0, lastVisit: null, cheatsheetIds: [] })
     }
   }
   return units
@@ -281,16 +282,43 @@ function voterName(v: FieldDoor["voters"][number]): string {
   return [v.usageName ?? v.birthName, v.firstNames].filter((p): p is string => typeof p === "string" && p !== "").join(" ")
 }
 
-/** Dwellings of a building: what each has had, a feedback from one tap, and a new dwelling met on the spot. */
+type SheetLookup = ReadonlyMap<string, FieldCheatsheet>
+
+const sheetsOf = (ids: readonly string[], lookup: SheetLookup): FieldCheatsheet[] =>
+  ids.flatMap((id) => lookup.get(id) ?? [])
+
+/** Folded list of cheat sheets; nothing when there is none. */
+function CheatsheetDetails({ label, sheets, compact = false }: { label: string; sheets: FieldCheatsheet[]; compact?: boolean }) {
+  if (sheets.length === 0) return null
+  return (
+    <details className={cn("rounded-lg border border-slate-300", compact ? "mt-1 px-3 py-1" : "p-3")} data-testid="field-cheatsheets">
+      <summary className={cn("min-h-11 cursor-pointer content-center font-semibold", compact ? "text-sm" : "text-base")}>
+        {label} ({sheets.length})
+      </summary>
+      <div className="mt-2 space-y-3 pb-2">
+        {sheets.map((s) => (
+          <section key={s.id}>
+            <h3 className="font-semibold">{s.title}</h3>
+            <p className="whitespace-pre-line text-base">{s.body}</p>
+          </section>
+        ))}
+      </div>
+    </details>
+  )
+}
+
+/** Dwellings of a building: what each has had, its cheat sheets, a feedback from one tap, and a new dwelling met on the spot. */
 function UnitsPanel({
   units,
   total,
   entered,
   canEnter,
+  cheatsheets,
   onOpen,
 }: {
   units: FieldUnit[]
   total: number
+  cheatsheets: SheetLookup
   entered: FeedbackEntry[]
   canEnter: boolean
   onOpen: (unit: string) => void
@@ -305,20 +333,23 @@ function UnitsPanel({
       {units.length > 0 && (
         <ul className="space-y-1">
           {outcomes.map(({ unit, state, text }) => (
-            <li key={unit.id} className="flex items-center gap-2 text-sm">
-              <span
-                aria-hidden="true"
-                className={cn("size-2.5 shrink-0 rounded-full", { fait: "bg-emerald-700", a_revoir: "bg-amber-600", jamais: "bg-slate-400" }[state])}
-              />
-              <span className="min-w-0 flex-1">
-                <span className="font-semibold">{unit.label}</span>
-                <span className="block text-slate-700">{text}</span>
-              </span>
-              {canEnter && (
-                <Button type="button" variant="outline" className="min-h-11 shrink-0" onClick={() => onOpen(unit.id)}>
-                  Retour
-                </Button>
-              )}
+            <li key={unit.id} className="text-sm">
+              <div className="flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className={cn("size-2.5 shrink-0 rounded-full", { fait: "bg-emerald-700", a_revoir: "bg-amber-600", jamais: "bg-slate-400" }[state])}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="font-semibold">{unit.label}</span>
+                  <span className="block text-slate-700">{text}</span>
+                </span>
+                {canEnter && (
+                  <Button type="button" variant="outline" className="min-h-11 shrink-0" onClick={() => onOpen(unit.id)}>
+                    Retour
+                  </Button>
+                )}
+              </div>
+              <CheatsheetDetails label="Antisèches" sheets={sheetsOf(unit.cheatsheetIds, cheatsheets)} compact />
             </li>
           ))}
         </ul>
@@ -335,6 +366,8 @@ function UnitsPanel({
 
 export interface FieldDoorCardProps {
   door: FieldDoor
+  /** Cheat sheets of the loop, by id. */
+  cheatsheets: ReadonlyMap<string, FieldCheatsheet>
   index: number
   /** Feedback entered on this door during this session, oldest first. */
   entered: FeedbackEntry[]
@@ -349,7 +382,7 @@ export interface FieldDoorCardProps {
   onRemove: (entry: FeedbackEntry) => void
 }
 
-export function FieldDoorCard({ door, index, entered, queueState, canEnter, onSubmit, onCorrect, onRemove }: FieldDoorCardProps) {
+export function FieldDoorCard({ door, cheatsheets, index, entered, queueState, canEnter, onSubmit, onCorrect, onRemove }: FieldDoorCardProps) {
   const done = door.done || entered.length > 0
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
@@ -404,19 +437,11 @@ export function FieldDoorCard({ door, index, entered, queueState, canEnter, onSu
         </p>
       )}
 
-      {door.cheatsheets.length > 0 && (
-        <details className="rounded-lg border border-slate-300 p-3">
-          <summary className="min-h-11 cursor-pointer content-center text-base font-semibold">Antisèches</summary>
-          <div className="mt-2 space-y-3">
-            {door.cheatsheets.map((s) => (
-              <section key={s.id}>
-                <h3 className="font-semibold">{s.title}</h3>
-                <p className="whitespace-pre-line text-base">{s.body}</p>
-              </section>
-            ))}
-          </div>
-        </details>
-      )}
+      {/* In a building whose dwellings are known, these are the sheets of the dwellings the list does not place. */}
+      <CheatsheetDetails
+        label={units.some((u) => u.cheatsheetIds.length > 0) ? "Antisèches des autres logements" : "Antisèches"}
+        sheets={sheetsOf(door.cheatsheetIds, cheatsheets)}
+      />
 
       {building && (
         <UnitsPanel
@@ -424,6 +449,7 @@ export function FieldDoorCard({ door, index, entered, queueState, canEnter, onSu
           total={Math.max(door.dwellings ?? 0, units.length)}
           entered={entered}
           canEnter={canEnter && !showForm && !editedEntry}
+          cheatsheets={cheatsheets}
           onOpen={openFor}
         />
       )}

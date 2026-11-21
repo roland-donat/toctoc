@@ -6,15 +6,14 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { useDebouncedSave } from "@/hooks/use-debounced-save"
+import { CHEATSHEET_TARGETS, type CheatsheetTarget } from "@/lib/cheatsheet-targets"
 import {
-  CHEATSHEET_BANDS,
   cheatsheetsKey,
   createCheatsheet,
   deleteCheatsheet,
   listCheatsheets,
   updateCheatsheet,
   type Cheatsheet,
-  type CheatsheetBand,
 } from "@/lib/cheatsheets-api"
 
 export const Route = createFileRoute("/_admin/antiseches")({
@@ -29,7 +28,7 @@ function AntisechesPage() {
   const refresh = () => queryClient.invalidateQueries({ queryKey: cheatsheetsKey })
 
   const create = useMutation({
-    mutationFn: (ageBand: CheatsheetBand) => createCheatsheet({ ageBand, title: "Nouvelle antisèche", body: "" }),
+    mutationFn: (target: CheatsheetTarget) => createCheatsheet({ target, title: "Nouvelle antisèche", body: "" }),
     onSuccess: refresh,
   })
 
@@ -38,23 +37,32 @@ function AntisechesPage() {
       <header>
         <h1 className="page-title">Antisèches</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Arguments affichés à chaque porte selon la tranche d'âge des inscrits. Texte simple, enregistrement automatique.
+          Arguments affichés logement par logement, selon la situation électorale et la tranche d'âge de ses inscrits : les fiches
+          de situation d'abord, puis celles des âges. Une maison, ou les inscrits qu'aucun logement ne situe, suivent la même règle
+          à l'échelle de l'adresse. Texte simple, enregistrement automatique.
+        </p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Côté militant, une fiche de situation laisse deviner si un foyer vote ou non : le lien et la feuille n'en montrent que le
+          titre et le texte, jamais le nom ni le motif.
         </p>
       </header>
       {sheets.isError && <p className="text-sm text-destructive">Impossible de charger les antisèches.</p>}
-      {CHEATSHEET_BANDS.map(({ band, label }) => (
-        <section key={band} aria-labelledby={`band-${band}`} className="space-y-3">
+      {CHEATSHEET_TARGETS.map(({ target, label, hint }) => (
+        <section key={target} aria-labelledby={`target-${target}`} className="space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <h2 id={`band-${band}`} className="text-lg font-extrabold">
-              {label}
-            </h2>
-            <Button size="sm" variant="outline" disabled={create.isPending} onClick={() => create.mutate(band)}>
+            <div>
+              <h2 id={`target-${target}`} className="text-lg font-extrabold">
+                {label}
+              </h2>
+              <p className="text-sm text-muted-foreground">{hint}</p>
+            </div>
+            <Button size="sm" variant="outline" disabled={create.isPending} onClick={() => create.mutate(target)}>
               <Plus />
               Ajouter une antisèche
             </Button>
           </div>
           {(sheets.data ?? [])
-            .filter((s) => s.ageBand === band)
+            .filter((s) => s.target === target)
             .map((s) => (
               <SheetEditor key={s.id} sheet={s} onDeleted={refresh} />
             ))}

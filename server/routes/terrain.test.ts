@@ -74,9 +74,9 @@ beforeEach(() => {
   ctx.db
     .insert(cheatsheets)
     .values([
-      { id: "s-young", ageBand: "18-25", title: "Jeunes", body: "Ligne 1\nLigne 2", position: 0, updatedAt: 0 },
-      { id: "s-old", ageBand: "61+", title: "Retraités", body: "Pensions", position: 0, updatedAt: 0 },
-      { id: "s-gen", ageBand: "generale", title: "Général", body: "Programme", position: 0, updatedAt: 0 },
+      { id: "s-young", target: "18-25", title: "Jeunes", body: "Ligne 1\nLigne 2", position: 0, updatedAt: 0 },
+      { id: "s-old", target: "61+", title: "Retraités", body: "Pensions", position: 0, updatedAt: 0 },
+      { id: "s-gen", target: "generale", title: "Général", body: "Programme", position: 0, updatedAt: 0 },
     ])
     .run()
   insertItinerary("it-a", ["a", "b", "c"])
@@ -98,13 +98,14 @@ interface Loop {
   expiresAt: number
   start: { lat: number; lon: number }
   namesShown: boolean
+  cheatsheets: { id: string; target: string; title: string; body: string }[]
   doors: {
     addressId: string
     position: number
     label: string
     dwellings: number | null
     ageBands: string[]
-    cheatsheets: { id: string; title: string; body: string }[]
+    cheatsheetIds: string[]
     lastPassage: { visitDate: string; contact: string | null; toRevisit: boolean; toAccompany: boolean } | null
     done: boolean
     voters: { birthName: string | null; usageName: string | null; firstNames: string | null }[]
@@ -134,11 +135,16 @@ describe("GET /api/terrain/itineraire", () => {
     const [a, b, c] = body.doors
     expect(a?.dwellings).toBe(6)
     expect(a?.ageBands).toEqual(["18-25"])
-    expect(a?.cheatsheets.map((s) => s.id)).toEqual(["s-young"])
-    expect(a?.cheatsheets[0]?.body).toBe("Ligne 1\nLigne 2")
+    expect(a?.cheatsheetIds).toEqual(["s-young"])
+    // The loop carries each sheet once; doors and dwellings refer to them by id.
+    expect(body.cheatsheets.map((s) => [s.id, s.target])).toEqual([
+      ["s-young", "18-25"],
+      ["s-gen", "generale"],
+    ])
+    expect(body.cheatsheets[0]?.body).toBe("Ligne 1\nLigne 2")
     expect(b?.ageBands).toEqual(["18-25"])
     expect(c?.ageBands).toEqual([])
-    expect(c?.cheatsheets.map((s) => s.id)).toEqual(["s-gen"])
+    expect(c?.cheatsheetIds).toEqual(["s-gen"])
     expect(body.doors.every((d) => d.voters.length === 0)).toBe(true)
     expect(body.start).toEqual({ lat: 47.6, lon: -2.75 })
     // No time limit while the session runs.

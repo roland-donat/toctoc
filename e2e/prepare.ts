@@ -56,10 +56,18 @@ function seedFieldLink(db: Db, now: number): void {
     .values({ id: "e2e-lien", itineraryId: "e2e-itineraire", tokenHash: sha256Hex(E2E_FIELD_TOKEN), token: E2E_FIELD_TOKEN, issuedAt: now, expiresAt: null, revokedAt: null })
     .run()
   const bands = ["18-25", "26-40", "41-60", "61+"] as const
-  bands.forEach((ageBand) =>
+  bands.forEach((target) =>
     db.insert(cheatsheets)
-      .values({ id: `e2e-${ageBand}`, ageBand, title: `Arguments ${ageBand}`, body: "Argument fictif un.\nArgument fictif deux.", position: 0, updatedAt: now })
+      .values({ id: `e2e-${target}`, target, title: `Arguments ${target}`, body: "Argument fictif un.\nArgument fictif deux.", position: 0, updatedAt: now })
       .run(),
+  )
+  // Situation sheets: registration for the dwellings without a voter, mobilization for the strong abstainers.
+  const situations = [
+    ["sans_inscrit", "Inscription fictive"],
+    ["abstention_forte", "Mobilisation fictive"],
+  ] as const
+  situations.forEach(([target, title]) =>
+    db.insert(cheatsheets).values({ id: `e2e-${target}`, target, title, body: "Argument fictif de situation.", position: 0, updatedAt: now }).run(),
   )
   writeFileSync(E2E_FIELD_TOKEN_FILE, E2E_FIELD_TOKEN)
 

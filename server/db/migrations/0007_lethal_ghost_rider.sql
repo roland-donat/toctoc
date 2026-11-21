@@ -1,0 +1,1 @@
+ALTER TABLE `cheatsheets` RENAME COLUMN "age_band" TO "target";

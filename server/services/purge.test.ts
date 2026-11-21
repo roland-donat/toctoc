@@ -97,7 +97,7 @@ beforeEach(async () => {
     .insert(itineraryDoors)
     .values({ itineraryId: "it1", addressId: BUILDING, position: 0, serviceSeconds: 60, walkSecondsFromPrevious: 0, priority: 3 })
     .run()
-  ctx.db.insert(cheatsheets).values({ id: "cs1", ageBand: "18-25", title: "Logement", body: "Argument", updatedAt: 0 }).run()
+  ctx.db.insert(cheatsheets).values({ id: "cs1", target: "18-25", title: "Logement", body: "Argument", updatedAt: 0 }).run()
 
   mkdirSync(ctx.config.backupDir, { recursive: true })
   writeFileSync(join(ctx.config.backupDir, "toctoc-20270509-020000.db.age"), "older daily backup")

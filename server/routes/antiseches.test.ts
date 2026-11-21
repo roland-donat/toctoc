@@ -5,7 +5,7 @@ import { antisechesRoutes } from "./antiseches.ts"
 
 interface Sheet {
   id: string
-  ageBand: string
+  target: string
   title: string
   body: string
   position: number
@@ -23,8 +23,8 @@ function send(path: string, method: string, body?: unknown) {
   })
 }
 
-async function create(ageBand: string, title: string, body = "x") {
-  const res = await send("/", "POST", { ageBand, title, body })
+async function create(target: string, title: string, body = "x") {
+  const res = await send("/", "POST", { target, title, body })
   return { res, sheet: (await res.json()) as Sheet }
 }
 
@@ -38,12 +38,12 @@ describe("antiseches routes", () => {
   it("creates a sheet and returns it", async () => {
     const { res, sheet } = await create("26-40", "Housing", "Line 1\nLine 2")
     expect(res.status).toBe(201)
-    expect(sheet).toMatchObject({ ageBand: "26-40", title: "Housing", body: "Line 1\nLine 2" })
+    expect(sheet).toMatchObject({ target: "26-40", title: "Housing", body: "Line 1\nLine 2" })
     expect(sheet.id).toMatch(/^[0-9a-f-]{36}$/)
     expect(sheet.updatedAt).toBe(new Date("2027-01-15T10:00:00Z").getTime())
   })
 
-  it("lists sheets ordered by age band then position", async () => {
+  it("lists sheets ordered by target then position", async () => {
     await create("generale", "G")
     await create("61+", "S")
     const { sheet: y2 } = await create("18-25", "Y2")
@@ -56,10 +56,10 @@ describe("antiseches routes", () => {
   it("updates fields and refreshes updatedAt", async () => {
     const { sheet } = await create("41-60", "Old", "old body")
     setNow(new Date("2027-01-16T10:00:00Z"))
-    const res = await send(`/${sheet.id}`, "PATCH", { title: "New", ageBand: "61+" })
+    const res = await send(`/${sheet.id}`, "PATCH", { title: "New", target: "61+" })
     expect(res.status).toBe(200)
     const updated = (await res.json()) as Sheet
-    expect(updated).toMatchObject({ title: "New", body: "old body", ageBand: "61+" })
+    expect(updated).toMatchObject({ title: "New", body: "old body", target: "61+" })
     expect(updated.updatedAt).toBe(new Date("2027-01-16T10:00:00Z").getTime())
   })
 
@@ -70,7 +70,7 @@ describe("antiseches routes", () => {
     expect((await send(`/${sheet.id}`, "DELETE")).status).toBe(404)
   })
 
-  it("rejects an invalid age band with 400", async () => {
+  it("rejects an unknown target with 400", async () => {
     const { res } = await create("30-50", "T")
     expect(res.status).toBe(400)
   })

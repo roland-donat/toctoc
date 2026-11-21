@@ -36,7 +36,7 @@ Vite, React 19, TypeScript strict, TanStack Router et Query, Tailwind v4 et shad
 | `pnpm test:e2e` | parcours Playwright sur données fictives (dossier `/tmp/toctoc-e2e`) |
 | `pnpm db:generate` | migration Drizzle après modification d'un fichier de `server/db/schema/` |
 | `bin/toctoc-deploy`, `bin/toctoc-check-cyber` | déploiement sur le serveur et vérifications de sécurité (voir `docs/deploiement.md`) |
-| `bin/toctoc <commande>` | administration : `set-password`, `backup`, `backup-key`, `restore`, `purge` |
+| `bin/toctoc <commande>` | administration : `set-password`, `backup`, `backup-key`, `restore`, `purge`, `import-cheatsheets` (voir `docs/antiseches.md`) |
 | `TOCTOC_ROUTING_IT=1 pnpm exec vitest run server/services/route-builder.it.test.ts` | essai d'itinéraire sur OSRM et VROOM réels |
 
 Configuration : `config.json` à la racine (ignoré par git) ou fichier désigné par `TOCTOC_CONFIG`, modèle dans `config.example.json`. `data_dir` et `backup_dir` doivent être hors du dépôt, le serveur refuse de démarrer sinon. Réglages et secrets possibles aussi dans `.env` (variables `TOCTOC_*`, modèle `.env.example`), refusé s'il est lisible par d'autres comptes. En développement : `~/.local/share/toctoc/` (le fichier BAN public y est dans `sources/`).

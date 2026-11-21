@@ -1,4 +1,5 @@
 import { fetchJSON } from "./api-client"
+import type { CheatsheetTarget } from "./cheatsheet-targets"
 import type { AgeBand, Category, FollowUp, SheetUnit, SheetVisit } from "./carte-api"
 import type { FeedbackEntry } from "./feedback-queue"
 
@@ -245,14 +246,16 @@ export interface SheetDoor {
   lon: number
   dwellings: number | null
   ageBands: AgeBand[]
+  /** Cheat sheets of the electors not placed in a dwelling: ids of the sheets of `cheatsheetGroups`. */
+  cheatsheetIds: string[]
   lastPassage: SheetPassage | null
-  /** Dwellings of the building, printed as lines to tick. */
-  units: SheetUnit[]
+  /** Dwellings of the building, printed as lines to tick, each with the cheat sheets of its own household. */
+  units: (SheetUnit & { cheatsheetIds: string[] })[]
   voters: PrintedVoter[]
 }
 
 export interface SheetCheatsheetGroup {
-  ageBand: AgeBand | "generale"
+  target: CheatsheetTarget
   sheets: { id: string; title: string; body: string }[]
 }
 

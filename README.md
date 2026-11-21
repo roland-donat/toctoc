@@ -62,4 +62,4 @@ pnpm dev                                  # API sur 127.0.0.1:3000, interface su
 | `pnpm typecheck`, `pnpm lint`, `pnpm test` | vérifications |
 | `pnpm test:e2e` | parcours Playwright sur données fictives |
 | `pnpm db:generate` | migration après modification du schéma (`server/db/schema/`) |
-| `bin/toctoc <commande>` | administration : `set-password`, `backup`, `backup-key`, `restore`, `purge` |
+| `bin/toctoc <commande>` | administration : `set-password`, `backup`, `backup-key`, `restore`, `purge`, `import-cheatsheets` (voir `docs/antiseches.md`) |

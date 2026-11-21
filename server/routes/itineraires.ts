@@ -3,7 +3,6 @@
 import { and, eq, ne } from "drizzle-orm"
 import { Hono } from "hono"
 import { z } from "zod"
-import type { UnitView } from "../services/dwelling-units.ts"
 import {
   archiveSession,
   assertActiveSession,
@@ -22,7 +21,7 @@ import {
 } from "../services/sessions.ts"
 import type { AppContext } from "../context.ts"
 import { readJson } from "../lib/http.ts"
-import type { AgeBand } from "../db/schema/cheatsheets.ts"
+import type { AgeBand, CheatsheetTarget } from "../db/schema/cheatsheets.ts"
 import { itineraries, itineraryDoors, visits } from "../db/schema/index.ts"
 import { anonymizationMode, anonymize, namesAllowed } from "../domain/anonymize.ts"
 import { isoDateSchema, listItineraryVisits, recordVisit, visitInputSchema } from "../services/visits.ts"
@@ -40,7 +39,7 @@ import {
   type RouteDeps,
 } from "../services/route-builder.ts"
 import { RoutingUnavailableError } from "../services/routing-client.ts"
-import { canvassDoors, orderedCheatsheets, type DoorPassage, type DoorVoter } from "../services/field-doors.ts"
+import { canvassDoors, usedCheatsheets, type DoorPassage, type DoorUnit, type DoorVoter } from "../services/field-doors.ts"
 
 const latLon = z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) })
 const vertex = z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)])
@@ -116,19 +115,21 @@ export interface SheetDoor {
   dwellings: number | null
   /** Age bands of the targeted voters (hors cible excluded). */
   ageBands: AgeBand[]
+  /** Cheat sheets of the electors not placed in a dwelling (ids of the sheets of `cheatsheetGroups`). */
+  cheatsheetIds: string[]
   lastPassage: SheetPassage | null
-  /** Dwellings of the building, printed as lines to tick (15/10/2026). */
-  units: UnitView[]
+  /** Dwellings of the building, printed as lines to tick (15/10/2026), each with its own cheat sheets. */
+  units: DoorUnit[]
   /** Empty unless names are allowed for this itinerary at print time (KTD7). */
   voters: SheetVoter[]
 }
 
 export interface SheetCheatsheetGroup {
-  ageBand: AgeBand | "generale"
+  target: CheatsheetTarget
   sheets: { id: string; title: string; body: string }[]
 }
 
-/** Print payload of an itinerary (R16): the loop, the ordered doors and the cheat sheets once, by age band. */
+/** Print payload of an itinerary (R16): the loop, the ordered doors and the cheat sheets once, by target. */
 export interface ItinerarySheet {
   id: string
   name: string | null
@@ -149,15 +150,13 @@ function buildSheet(ctx: AppContext, id: string): ItinerarySheet | null {
   // Evaluated now, at print time: a printed sheet cannot be recalled (KTD7).
   const allowed = namesAllowed(ctx, { itineraryShowNames: it.showNames })
   const doors = canvassDoors(ctx, id, { namesAllowed: allowed })
-  // The cheat sheets of every door (R21), each printed once in its age band group.
-  const used = new Set(doors.flatMap((d) => d.cheatsheets.map((s) => s.id)))
+  // The cheat sheets of every door and dwelling (R21), each printed once in the group of its target.
   const groups: SheetCheatsheetGroup[] = []
-  for (const s of orderedCheatsheets(ctx)) {
-    if (!used.has(s.id)) continue
-    const group = groups.at(-1)?.ageBand === s.ageBand ? groups.at(-1) : undefined
+  for (const s of usedCheatsheets(ctx, doors)) {
+    const group = groups.at(-1)?.target === s.target ? groups.at(-1) : undefined
     const entry = { id: s.id, title: s.title, body: s.body }
     if (group) group.sheets.push(entry)
-    else groups.push({ ageBand: s.ageBand, sheets: [entry] })
+    else groups.push({ target: s.target, sheets: [entry] })
   }
   const sheet: ItinerarySheet = {
     id: it.id,
@@ -176,6 +175,7 @@ function buildSheet(ctx: AppContext, id: string): ItinerarySheet | null {
       lon: d.lon,
       dwellings: d.dwellings,
       ageBands: d.ageBands,
+      cheatsheetIds: d.cheatsheetIds,
       lastPassage: d.lastPassage,
       units: d.units,
       voters: d.voters,

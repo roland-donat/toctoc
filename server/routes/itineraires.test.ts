@@ -205,10 +205,11 @@ describe("printable sheet and paper re-entry", () => {
       label: string
       dwellings: number | null
       ageBands: string[]
+      cheatsheetIds: string[]
       lastPassage: { visitDate: string; contact: string | null } | null
       voters: { birthName: string | null; usageName: string | null; firstNames: string | null }[]
     }[]
-    cheatsheetGroups: { ageBand: string; sheets: { id: string; title: string }[] }[]
+    cheatsheetGroups: { target: string; sheets: { id: string; title: string }[] }[]
   }
 
   interface Reentry {
@@ -244,9 +245,9 @@ describe("printable sheet and paper re-entry", () => {
     ctx.db
       .insert(cheatsheets)
       .values([
-        { id: "s-young", ageBand: "18-25", title: "Jeunes", body: "Ligne 1", position: 0, updatedAt: 0 },
-        { id: "s-old", ageBand: "61+", title: "Retraités", body: "Pensions", position: 0, updatedAt: 0 },
-        { id: "s-gen", ageBand: "generale", title: "Général", body: "Programme", position: 0, updatedAt: 0 },
+        { id: "s-young", target: "18-25", title: "Jeunes", body: "Ligne 1", position: 0, updatedAt: 0 },
+        { id: "s-old", target: "61+", title: "Retraités", body: "Pensions", position: 0, updatedAt: 0 },
+        { id: "s-gen", target: "generale", title: "Général", body: "Programme", position: 0, updatedAt: 0 },
       ])
       .run()
     // Visit order c, a, b on purpose: neither the address id order nor the insertion order.
@@ -283,8 +284,9 @@ describe("printable sheet and paper re-entry", () => {
     expect(body.doors.map((d) => d.voters)).toEqual([[], [], []])
     expect(body.doors[1]).toMatchObject({ dwellings: 6, ageBands: ["18-25"], lastPassage: { visitDate: "2027-02-20", contact: "absent" } })
     expect(body).toMatchObject({ durationMinutes: 60, zoneLabel: "Bureau 0001" })
-    // Cheat sheets once, grouped by age band: the young ones (doors a, b), the general ones (door c without voter).
-    expect(body.cheatsheetGroups.map((g) => [g.ageBand, g.sheets.map((s) => s.id)])).toEqual([
+    // Cheat sheets once, grouped by target: the young ones (doors a, b), the general ones (door c without voter).
+    expect(body.doors.map((d) => d.cheatsheetIds)).toEqual([["s-gen"], ["s-young"], ["s-young"]])
+    expect(body.cheatsheetGroups.map((g) => [g.target, g.sheets.map((s) => s.id)])).toEqual([
       ["18-25", ["s-young"]],
       ["generale", ["s-gen"]],
     ])

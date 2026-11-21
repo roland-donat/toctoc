@@ -1,6 +1,7 @@
 // Field space (U12): the loop of a link and the feedback sent from the phone. The token comes from the URL
 // fragment and goes to the API in a header only, never in an API URL (KTD6).
 import type { AgeBand } from "./carte-api"
+import type { CheatsheetTarget } from "./cheatsheet-targets"
 import type { QueueItem, SendFeedback } from "./feedback-queue"
 
 export const FIELD_TOKEN_HEADER = "X-Toctoc-Token"
@@ -13,7 +14,7 @@ export interface FieldVoter {
 
 export interface FieldCheatsheet {
   id: string
-  ageBand: AgeBand | "generale"
+  target: CheatsheetTarget
   title: string
   body: string
 }
@@ -33,7 +34,8 @@ export interface FieldDoor {
   lon: number
   dwellings: number | null
   ageBands: AgeBand[]
-  cheatsheets: FieldCheatsheet[]
+  /** Cheat sheets of the electors not placed in a dwelling: ids of the loop's `cheatsheets`. */
+  cheatsheetIds: string[]
   lastPassage: FieldPassage | null
   /** Dwellings of the building with their latest feedback; labels carry no name. */
   units: FieldUnit[]
@@ -47,6 +49,8 @@ export interface FieldUnit {
   /** Electors of the list registered at this dwelling. */
   registered: number
   lastVisit: { visitDate: string; contact: "obtenu" | "absent" | null; toRevisit: boolean; nonRegistered: boolean } | null
+  /** Cheat sheets of this dwelling's own household: ids of the loop's `cheatsheets`. */
+  cheatsheetIds: string[]
 }
 
 export interface FieldLoop {
@@ -54,6 +58,8 @@ export interface FieldLoop {
   expiresAt: number | null
   start: { lat: number; lon: number }
   namesShown: boolean
+  /** The cheat sheets the doors and dwellings refer to, each once. */
+  cheatsheets: FieldCheatsheet[]
   doors: FieldDoor[]
 }
 

@@ -9,6 +9,7 @@ import { startIcon } from "@/components/zone-draw"
 import "@/components/door-map.css"
 import "@/styles/print.css"
 import { ApiError } from "@/lib/api-client"
+import { targetFieldLabel } from "@/lib/cheatsheet-targets"
 import { CONTACT_LABELS, CONTACTS, QUALIFICATION_LABELS, QUALIFICATIONS, QUALITIES, type Option } from "@/lib/feedback-options"
 import { parisLongDateFormat } from "@/lib/format"
 import { formatDate } from "@/lib/utils"
@@ -25,7 +26,8 @@ import {
 } from "@/lib/itineraires-api"
 
 // Printable sheet of an itinerary (U13, R16, F3): the loop, the ordered doors with a box for each R18 field and
-// lines for the dwelling and the remarks, then the cheat sheets once by age band. Names follow KTD7 at print time.
+// lines for the dwelling and the remarks, then the cheat sheets once by target. Each door and each dwelling names the
+// groups of sheets that apply to it, by their subject only. Names follow KTD7 at print time.
 // Not nested under the detail page (trailing underscores): it has no outlet.
 export const Route = createFileRoute("/_admin/sessions_/$id_/feuille")({
   component: SheetPage,
@@ -34,12 +36,17 @@ export const Route = createFileRoute("/_admin/sessions_/$id_/feuille")({
 const OSM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a>'
 const SHORT_DATE = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeZone: "Europe/Paris" })
 
-const BAND_LABELS: Record<SheetCheatsheetGroup["ageBand"], string> = {
-  "18-25": "18-25 ans",
-  "26-40": "26-40 ans",
-  "41-60": "41-60 ans",
-  "61+": "61 ans et plus",
-  generale: "Adresses sans inscrit",
+/** Group of each cheat sheet of the page, by sheet id. */
+type SheetTargets = ReadonlyMap<string, SheetCheatsheetGroup["target"]>
+
+/** Subjects of the groups the sheets belong to, each once, in the order of the ids. */
+function groupLabels(ids: readonly string[], targets: SheetTargets): string {
+  const seen = new Set<string>()
+  for (const id of ids) {
+    const target = targets.get(id)
+    if (target !== undefined) seen.add(targetFieldLabel(target))
+  }
+  return [...seen].join(", ")
 }
 
 const labels = (options: Option<string>[]): string[] => options.map((o) => o.label)
@@ -127,8 +134,10 @@ function unitPassage(v: NonNullable<SheetDoor["units"][number]["lastVisit"]>): s
   return `${formatDate(v.visitDate)}, ${outcome}${v.toRevisit ? ", à revenir" : ""}`
 }
 
-function DoorRow({ door, namesShown }: { door: SheetDoor; namesShown: boolean }) {
+function DoorRow({ door, namesShown, targets }: { door: SheetDoor; namesShown: boolean; targets: SheetTargets }) {
   const names = namesShown ? door.voters.map(voterName).filter((n) => n !== "") : []
+  const doorSheets = groupLabels(door.cheatsheetIds, targets)
+  const unitsHaveSheets = door.units.some((u) => u.cheatsheetIds.length > 0)
   return (
     <tr data-testid="sheet-door">
       <td className="num">{door.number}</td>
@@ -142,6 +151,11 @@ function DoorRow({ door, namesShown }: { door: SheetDoor; namesShown: boolean })
           {door.ageBands.length > 0 ? door.ageBands.join(", ") : "sans inscrit ciblé"}
         </div>
         <div className="small">{passageText(door.lastPassage)}</div>
+        {doorSheets !== "" && (
+          <div className="small" data-testid="sheet-door-cheatsheets">
+            {unitsHaveSheets ? "Antisèches des autres logements" : "Antisèches"} : {doorSheets}
+          </div>
+        )}
         {names.length > 0 && <div className="small">{names.join(" ; ")}</div>}
       </td>
       <td>
@@ -164,6 +178,7 @@ function DoorRow({ door, namesShown }: { door: SheetDoor; namesShown: boolean })
                 <span className="box" aria-hidden="true" />
                 {u.label}
                 {u.lastVisit && <span className="small"> ({unitPassage(u.lastVisit)})</span>}
+                {u.cheatsheetIds.length > 0 && <span className="small"> : {groupLabels(u.cheatsheetIds, targets)}</span>}
               </span>
             ))}
           </div>
@@ -189,6 +204,7 @@ function SheetPage() {
   const sheet = query.data
   if (!sheet) return <p className="px-4 py-8 text-sm text-muted-foreground">Chargement…</p>
 
+  const targets: SheetTargets = new Map(sheet.cheatsheetGroups.flatMap((g) => g.sheets.map((s) => [s.id, g.target] as const)))
   const title = sheet.name ?? `Session du ${parisLongDateFormat.format(new Date(sheet.createdAt))}`
   return (
     <main className="print-sheet py-4">
@@ -234,13 +250,13 @@ function SheetPage() {
         <thead>
           <tr>
             <th>N°</th>
-            <th>Adresse, logements, âges, dernier passage</th>
+            <th>Adresse, logements, âges, dernier passage, antisèches</th>
             <th>Retour (cocher) et notes</th>
           </tr>
         </thead>
         <tbody>
           {sheet.doors.map((d) => (
-            <DoorRow key={d.addressId} door={d} namesShown={sheet.namesShown} />
+            <DoorRow key={d.addressId} door={d} namesShown={sheet.namesShown} targets={targets} />
           ))}
         </tbody>
       </table>
@@ -251,8 +267,8 @@ function SheetPage() {
           <h2>Antisèches</h2>
           <div className="cheatsheets">
             {sheet.cheatsheetGroups.map((g) => (
-              <div key={g.ageBand} className="cheatsheet-group">
-                <h3 className="font-semibold">{BAND_LABELS[g.ageBand]}</h3>
+              <div key={g.target} className="cheatsheet-group">
+                <h3 className="font-semibold">{targetFieldLabel(g.target)}</h3>
                 {g.sheets.map((s) => (
                   <div key={s.id}>
                     <p className="font-semibold">{s.title}</p>

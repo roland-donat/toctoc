@@ -197,6 +197,7 @@ function FieldQueueSession({ token, storageKey }: { token: string; storageKey: s
 
   // A read refused after the doors were loaded: grace period, entry only (lifecycle of the design).
   const readOver = loop.error instanceof LinkOverError
+  const sheetsById = new Map(data.cheatsheets.map((s) => [s.id, s]))
   // A feedback refused by the server while the link was over: nothing more can be sent.
   const writeOver = readOver && refused.length > 0
   const isDone = (addressId: string) =>
@@ -306,6 +307,7 @@ function FieldQueueSession({ token, storageKey }: { token: string; storageKey: s
           <li key={d.addressId}>
             <FieldDoorCard
               door={d}
+              cheatsheets={sheetsById}
               index={i}
               entered={entered.get(d.addressId) ?? []}
               queueState={queueState}

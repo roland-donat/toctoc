@@ -2,6 +2,7 @@
 
 import { backupKeyCommand } from "./commands/backup-key.ts"
 import { backupCommand } from "./commands/backup.ts"
+import { importCheatsheetsCommand } from "./commands/import-cheatsheets.ts"
 import { purgeCommand } from "./commands/purge.ts"
 import { restoreCommand } from "./commands/restore.ts"
 import { setPasswordCommand } from "./commands/set-password.ts"
@@ -11,6 +12,7 @@ type Command = (args: string[]) => Promise<number>
 const commands: Record<string, Command> = {
   backup: backupCommand,
   "backup-key": backupKeyCommand,
+  "import-cheatsheets": importCheatsheetsCommand,
   purge: purgeCommand,
   restore: restoreCommand,
   "set-password": setPasswordCommand,

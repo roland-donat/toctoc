@@ -29,6 +29,10 @@ test("the printable sheet lists the doors in visit order, without any name, and 
   const detail = (await (await page.request.get("/api/itineraires/e2e-itineraire")).json()) as { doors: { label: string }[] }
   await expect(page.getByTestId("sheet-door-label")).toHaveText(detail.doors.map((d) => d.label))
 
+  // Each door names the groups of cheat sheets that apply to it, and those groups are printed once below.
+  await expect(page.getByTestId("sheet-door-cheatsheets").first()).toContainText("Antisèches :")
+  await expect(page.getByRole("region", { name: "Antisèches" })).toBeVisible()
+
   const names = fixtureNames()
   expect(names.length).toBeGreaterThan(10)
   const table = (await page.getByRole("table", { name: "Portes dans l'ordre de visite" }).innerText()).toUpperCase()

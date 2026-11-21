@@ -3,11 +3,11 @@ import { Hono } from "hono"
 import { z } from "zod"
 import type { AppContext } from "../context.ts"
 import { readJson } from "../lib/http.ts"
-import { CHEATSHEET_BANDS, cheatsheets } from "../db/schema/cheatsheets.ts"
+import { CHEATSHEET_TARGETS, cheatsheets } from "../db/schema/cheatsheets.ts"
 import { compareCheatsheets } from "../services/field-doors.ts"
 
 const createSchema = z.object({
-  ageBand: z.enum(CHEATSHEET_BANDS),
+  target: z.enum(CHEATSHEET_TARGETS),
   title: z.string().max(200),
   body: z.string().max(20000),
 })
@@ -15,7 +15,7 @@ const createSchema = z.object({
 const patchSchema = z.object({
   title: z.string().max(200).optional(),
   body: z.string().max(20000).optional(),
-  ageBand: z.enum(CHEATSHEET_BANDS).optional(),
+  target: z.enum(CHEATSHEET_TARGETS).optional(),
   position: z.number().int().optional(),
 })
 
@@ -33,7 +33,7 @@ export function antisechesRoutes(ctx: AppContext): Hono {
   app.post("/", async (c) => {
     const parsed = createSchema.safeParse(await readJson(c.req.raw))
     if (!parsed.success) return c.json({ error: "invalid_body" }, 400)
-    const siblings = db.select().from(cheatsheets).where(eq(cheatsheets.ageBand, parsed.data.ageBand)).all()
+    const siblings = db.select().from(cheatsheets).where(eq(cheatsheets.target, parsed.data.target)).all()
     const position = siblings.reduce((max, s) => Math.max(max, s.position + 1), 0)
     const row = {
       id: crypto.randomUUID(),

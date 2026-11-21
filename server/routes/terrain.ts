@@ -3,7 +3,6 @@
 import { and, eq } from "drizzle-orm"
 import { Hono, type Context } from "hono"
 import { doorLabel, recordSessionEvent } from "../services/sessions.ts"
-import type { UnitView } from "../services/dwelling-units.ts"
 import type { AppContext } from "../context.ts"
 import { readJson } from "../lib/http.ts"
 import type { AgeBand } from "../db/schema/cheatsheets.ts"
@@ -11,7 +10,7 @@ import { itineraries, itineraryDoors, visits } from "../db/schema/index.ts"
 import { anonymize, namesAllowed } from "../domain/anonymize.ts"
 import { parisDate } from "../domain/qualification.ts"
 import { FIELD_TOKEN_HEADER, resolveFieldToken, type FieldLink, type FieldLinkState } from "../lib/tokens.ts"
-import { canvassDoors, type DoorCheatsheet, type DoorPassage, type DoorVoter } from "../services/field-doors.ts"
+import { canvassDoors, usedCheatsheets, type DoorCheatsheet, type DoorPassage, type DoorUnit, type DoorVoter } from "../services/field-doors.ts"
 import { deleteVisit, recordVisit, updateVisit, VisitError, visitInputSchema, visitPatchSchema, type Visit } from "../services/visits.ts"
 
 export type FieldVoter = DoorVoter
@@ -28,10 +27,11 @@ export interface FieldDoor {
   dwellings: number | null
   /** Age bands of the targeted voters (hors cible excluded). */
   ageBands: AgeBand[]
-  cheatsheets: FieldCheatsheet[]
+  /** Cheat sheets of the electors not placed in a dwelling (ids of the loop's `cheatsheets`). */
+  cheatsheetIds: string[]
   lastPassage: FieldPassage | null
-  /** Dwellings of the building with their latest feedback; labels carry no name. */
-  units: UnitView[]
+  /** Dwellings of the building with their latest feedback and their own cheat sheets; labels carry no name. */
+  units: DoorUnit[]
   /** A feedback was recorded on this door since the link was issued, from any phone. */
   done: boolean
   /** Empty unless names are allowed for this link. */
@@ -43,6 +43,8 @@ export interface FieldLoop {
   expiresAt: number | null
   start: { lat: number; lon: number }
   namesShown: boolean
+  /** The cheat sheets the doors and dwellings refer to, each once, in display order. */
+  cheatsheets: FieldCheatsheet[]
   doors: FieldDoor[]
 }
 
@@ -75,11 +77,13 @@ function buildLoop(ctx: AppContext, link: FieldLink): FieldLoop | null {
   const it = ctx.db.select().from(itineraries).where(eq(itineraries.id, link.itineraryId)).get()
   if (!it) return null
   const allowed = namesAllowed(ctx, { itineraryShowNames: it.showNames })
+  const doors = canvassDoors(ctx, it.id, { namesAllowed: allowed })
   const loop: FieldLoop = {
     expiresAt: link.expiresAt,
     start: { lat: it.startLat, lon: it.startLon },
     namesShown: allowed,
-    doors: canvassDoors(ctx, it.id, { namesAllowed: allowed }).map((d) => ({
+    cheatsheets: usedCheatsheets(ctx, doors),
+    doors: doors.map((d) => ({
       addressId: d.addressId,
       position: d.position,
       label: d.label,
@@ -87,7 +91,7 @@ function buildLoop(ctx: AppContext, link: FieldLink): FieldLoop | null {
       lon: d.lon,
       dwellings: d.dwellings,
       ageBands: d.ageBands,
-      cheatsheets: d.cheatsheets,
+      cheatsheetIds: d.cheatsheetIds,
       // Copied field by field so the qualification never reaches the link.
       lastPassage: d.lastPassage
         ? {
