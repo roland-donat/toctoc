@@ -56,6 +56,11 @@ export interface RoutingJob {
 export interface RoutingProblem {
   /** Square walking-time matrix in whole seconds; index 0 is the start and end point of the loop. */
   durations: number[][]
+  /**
+   * What the solver minimises, same shape as `durations`; defaults to them. The time window always counts the
+   * durations, so costs only steer the order and never the length of the session.
+   */
+  costs?: number[][]
   jobs: RoutingJob[]
   /** Session length, walking and time at doors included (KTD1). */
   maxDurationSeconds: number
@@ -166,7 +171,7 @@ export async function solveWithVroom(
       service: j.serviceSeconds,
       priority: j.priority,
     })),
-    matrices: { foot: { durations: problem.durations } },
+    matrices: { foot: problem.costs ? { durations: problem.durations, costs: problem.costs } : { durations: problem.durations } },
   }
   const url = `${config.routing.vroomUrl.replace(/\/$/, "")}/`
   const body = await request(

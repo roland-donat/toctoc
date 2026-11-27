@@ -158,6 +158,15 @@ describe("solveWithVroom", () => {
     expect(solution.unassignedJobIds).toEqual([11, 12, 13])
   })
 
+  it("sends the costs beside the durations when the problem has them, the time window still on the durations", async () => {
+    const captured: Captured[] = []
+    const costs = problem.durations.map((row) => row.map((t) => t + 60))
+    await solveWithVroom(config, { ...problem, costs }, { fetch: fakeFetch(vroomSolution, captured) })
+    const body = JSON.parse(String(captured[0]?.init?.body)) as { matrices: unknown; vehicles: unknown }
+    expect(body.matrices).toEqual({ foot: { durations: problem.durations, costs } })
+    expect(body.vehicles).toEqual([{ id: 1, profile: "foot", start_index: 0, end_index: 0, time_window: [0, 1800] }])
+  })
+
   it("posts only matrix indexes, priorities and durations, with the session bounded by the vehicle time window", async () => {
     const captured: Captured[] = []
     await solveWithVroom(config, problem, { fetch: fakeFetch(vroomSolution, captured) })

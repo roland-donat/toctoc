@@ -2,6 +2,8 @@
 
 TOCTOC calcule ses itinéraires à pied sur la machine elle-même. OSRM, profil piéton, fournit les temps de marche sur le réseau OpenStreetMap de la commune ; VROOM choisit et ordonne les portes. Les deux services tournent en conteneurs Docker et n'écoutent que sur `127.0.0.1`. L'application ne leur envoie que des coordonnées, des indices de matrice, des priorités et des durées : jamais une adresse ni un nom.
 
+Les portes d'un même endroit se suivent. VROOM reçoit, à côté des temps de marche, une matrice de coûts qui ajoute 60 secondes à chaque trajet entre deux portes distantes de plus de 30 m à vol d'oiseau (`server/domain/proximity.ts`). Une tournée finit donc un immeuble ou une petite cour avant de partir ailleurs. La durée de la session reste comptée sur les temps de marche réels.
+
 ## Préparation des données
 
 Le dossier de données doit être hors du dépôt, par exemple `~/.local/share/toctoc/routing`. Le script prend le code INSEE de la commune, le même que `TOCTOC_COMMUNE_INSEE`. Ce n'est pas le code postal : pour Clichy-sous-Bois, le code INSEE est 93014 et le code postal 93390.

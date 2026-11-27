@@ -10,6 +10,7 @@ import { z } from "zod"
 import type { AppContext } from "../context.ts"
 import { addresses, commerces, imports } from "../db/schema/index.ts"
 import { matchKey, splitNumber } from "../domain/address-normalize.ts"
+import { distanceMeters } from "../domain/proximity.ts"
 
 /** Where the installation drops the file extracted for the commune. */
 export function commercesFilePath(ctx: AppContext): string {
@@ -52,13 +53,6 @@ interface BanPoint {
   id: string
   lat: number
   lon: number
-}
-
-function distanceMeters(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
-  const rad = Math.PI / 180
-  const x = (b.lon - a.lon) * rad * Math.cos(((a.lat + b.lat) / 2) * rad)
-  const y = (b.lat - a.lat) * rad
-  return Math.sqrt(x * x + y * y) * 6_371_000
 }
 
 /** The BAN number a shop front stands at: its own number and street when OpenStreetMap has them, else the nearest. */

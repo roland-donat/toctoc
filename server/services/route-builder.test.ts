@@ -18,6 +18,7 @@ import { UNREACHABLE_SECONDS, type RoutingProblem } from "./routing-client.ts"
 import { greedyStubSolver, P, seedAddresses, square, stubMatrix, type FictionalAddress } from "./route-builder.test-support.ts"
 import { recordVisit } from "./visits.ts"
 import { issueFieldLink, revokeFieldLinks } from "../lib/tokens.ts"
+import { LEAVE_PENALTY_SECONDS } from "../domain/proximity.ts"
 
 const NOW = new Date("2027-03-01T10:00:00Z")
 let ctx: AppContext
@@ -65,6 +66,27 @@ describe("pointInPolygon", () => {
 })
 
 describe("generateItinerary", () => {
+  it("asks the solver to finish a spot before leaving it, without touching the time model", async () => {
+    // Two houses about 11 m apart, a third about 330 m away.
+    const list = [
+      { id: "a", at: P(100, 0), voters: ["fort" as const] },
+      { id: "b", at: P(110, 0), voters: ["fort" as const] },
+      { id: "c", at: P(400, 0), voters: ["fort" as const] },
+    ]
+    await generate(list)
+    const problem = calls[0]
+    expect(problem?.costs).toBeDefined()
+    const { durations, costs = [] } = problem ?? { durations: [] }
+    const extra = durations.map((row, i) => row.map((t, j) => (costs[i]?.[j] ?? 0) - t))
+    // No penalty from or to the start.
+    expect(extra[0]).toEqual([0, 0, 0, 0])
+    expect(extra.map((row) => row[0])).toEqual([0, 0, 0, 0])
+    // Between doors: none inside the spot, one penalty for each leg that leaves it.
+    const between = extra.slice(1).flatMap((row, i) => row.slice(1).filter((_, j) => j !== i))
+    expect(between.filter((x) => x === 0)).toHaveLength(2)
+    expect(between.filter((x) => x === LEAVE_PENALTY_SECONDS)).toHaveLength(4)
+  })
+
   it("never exceeds 60 minutes, walking and time at doors included, back at the start", async () => {
     // Twelve strong-abstention houses on a line, 300 s apart: far more than an hour of work.
     const list = Array.from({ length: 12 }, (_, i) => ({ id: `h${i}`, at: P(300 * (i + 1), 0), voters: ["fort" as const] }))

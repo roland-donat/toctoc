@@ -5,6 +5,7 @@ import type { AppContext } from "../context.ts"
 import { addresses, fieldLinks, itineraries, itineraryDoors, registrations, visits } from "../db/schema/index.ts"
 import { loadParameters, type PriorityParameters } from "../domain/parameters.ts"
 import { priority, serviceSeconds } from "../domain/priority.ts"
+import { proximityCosts } from "../domain/proximity.ts"
 import type { AddressStatus, Category, FollowUp } from "../domain/qualification.ts"
 import { estimateDoorCount, noVoterQuota, timeline } from "../domain/time-model.ts"
 import { computeAddressStatuses } from "./address-status.ts"
@@ -303,9 +304,11 @@ export async function generateItinerary(ctx: AppContext, input: GenerateInput, d
 
   const indexOf = new Map(before.kept.map((c, k) => [c.addressId, k + 1]))
   const byIndex = new Map(before.kept.map((c, k) => [k + 1, c]))
-  const durations = await deps.matrix([start, ...before.kept.map((c) => ({ lat: c.lat, lon: c.lon }))])
+  const points = [start, ...before.kept.map((c) => ({ lat: c.lat, lon: c.lon }))]
+  const durations = await deps.matrix(points)
+  const costs = proximityCosts(durations, points)
   const solve = async (set: readonly Candidate[]) => {
-    const problem: RoutingProblem = { durations, jobs: jobsOf(set, indexOf), maxDurationSeconds: durationSeconds }
+    const problem: RoutingProblem = { durations, costs, jobs: jobsOf(set, indexOf), maxDurationSeconds: durationSeconds }
     const solution = await deps.solver.solve(problem)
     return solution.orderedJobIds.flatMap((id) => {
       const c = byIndex.get(id)
@@ -508,14 +511,13 @@ const FIXED_SET_PRIORITY = 100
 async function reorder(ctx: AppContext, id: string, start: LatLon, doors: StoredDoor[], deps: RouteDeps): Promise<ItineraryDetail> {
   const places = placesOf(ctx, doors.map((d) => d.addressId))
   const located = doors.filter((d) => places.has(d.addressId))
-  const durations =
-    located.length === 0
-      ? [[0]]
-      : await deps.matrix([start, ...located.map((d) => places.get(d.addressId) ?? start)])
+  const points = [start, ...located.map((d) => places.get(d.addressId) ?? start)]
+  const durations = located.length === 0 ? [[0]] : await deps.matrix(points)
   let orderIdx: number[] = []
   if (located.length > 0) {
     const solution = await deps.solver.solve({
       durations,
+      costs: proximityCosts(durations, points),
       jobs: located.map((d, k) => ({ id: k + 1, locationIndex: k + 1, serviceSeconds: d.serviceSeconds, priority: FIXED_SET_PRIORITY })),
       maxDurationSeconds: FIXED_SET_HORIZON_SECONDS,
     })
